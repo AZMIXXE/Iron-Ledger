@@ -1,0 +1,293 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'unit',
+          'defaultRestSec',
+          'formula',
+          'soundEnabled',
+          'sampleSeeded',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'unit',
+          'defaultRestSec',
+          'formula',
+          'soundEnabled',
+          'sampleSeeded',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.unit in ['lb', 'kg']
+        && data.defaultRestSec is int
+        && data.defaultRestSec >= 15
+        && data.defaultRestSec <= 600
+        && data.formula in ['epley', 'brzycki', 'lombardi']
+        && data.soundEnabled is bool
+        && data.sampleSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoutineExerciseList(list) {
+      return list is list
+        && list.size() <= 20
+        && (list.size() == 0 || (
+          list[0] is map
+          && list[0].keys().hasAll(['exerciseId', 'targetSets', 'targetReps', 'restSec'])
+          && list[0].exerciseId is string
+          && list[0].exerciseId.size() > 0
+          && list[0].exerciseId.size() <= 80
+          && list[0].targetSets is int
+          && list[0].targetSets >= 1
+          && list[0].targetSets <= 20
+          && list[0].targetReps is string
+          && list[0].targetReps.size() >= 1
+          && list[0].targetReps.size() <= 20
+          && list[0].restSec is int
+          && list[0].restSec >= 15
+          && list[0].restSec <= 600
+        ));
+    }
+
+    function isValidRoutine(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'notes', 'exercises', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'notes', 'exercises', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.notes is string
+        && data.notes.size() <= 400
+        && isValidRoutineExerciseList(data.exercises)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutExerciseList(list) {
+      return list is list
+        && list.size() <= 25
+        && (list.size() == 0 || (
+          list[0] is map
+          && list[0].keys().hasAll(['exerciseId', 'restSec', 'sets'])
+          && list[0].exerciseId is string
+          && list[0].exerciseId.size() > 0
+          && list[0].exerciseId.size() <= 80
+          && list[0].restSec is int
+          && list[0].restSec >= 15
+          && list[0].restSec <= 600
+          && list[0].sets is list
+          && list[0].sets.size() <= 30
+        ));
+    }
+
+    function isValidWorkout(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'routineId',
+          'name',
+          'notes',
+          'startedAt',
+          'completedAt',
+          'durationSec',
+          'totalVolumeKg',
+          'totalSets',
+          'prCount',
+          'exercises',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'routineId',
+          'name',
+          'notes',
+          'startedAt',
+          'completedAt',
+          'durationSec',
+          'totalVolumeKg',
+          'totalSets',
+          'prCount',
+          'exercises',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.routineId is string
+        && data.routineId.size() <= 128
+        && data.routineId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.notes is string
+        && data.notes.size() <= 500
+        && data.startedAt is string
+        && data.startedAt.size() >= 1
+        && data.startedAt.size() <= 40
+        && data.completedAt is string
+        && data.completedAt.size() >= 1
+        && data.completedAt.size() <= 40
+        && data.durationSec is int
+        && data.durationSec >= 0
+        && data.durationSec <= 86400
+        && data.totalVolumeKg is number
+        && data.totalVolumeKg >= 0
+        && data.totalVolumeKg <= 500000
+        && data.totalSets is int
+        && data.totalSets >= 0
+        && data.totalSets <= 500
+        && data.prCount is int
+        && data.prCount >= 0
+        && data.prCount <= 100
+        && isValidWorkoutExerciseList(data.exercises)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidSettings(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidSettings(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'unit',
+          'defaultRestSec',
+          'formula',
+          'soundEnabled',
+          'sampleSeeded',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId);
+
+      match /routines/{routineId} {
+        allow get: if isValidId(userId) && isValidId(routineId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(routineId)
+          && isValidRoutine(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(routineId)
+          && isValidRoutine(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'notes',
+            'exercises',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(routineId);
+      }
+
+      match /workouts/{workoutId} {
+        allow get: if isValidId(userId) && isValidId(workoutId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(workoutId)
+          && isValidWorkout(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(workoutId)
+          && isValidWorkout(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'routineId',
+            'name',
+            'notes',
+            'startedAt',
+            'completedAt',
+            'durationSec',
+            'totalVolumeKg',
+            'totalSets',
+            'prCount',
+            'exercises',
+            'updatedAt'
+          ]);
+
+        allow delete: if isVerified()
+          && isOwner(userId)
+          && isValidId(userId)
+          && isValidId(workoutId);
+      }
+    }
+  }
+}

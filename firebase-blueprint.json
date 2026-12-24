@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Private weightlifting log preferences stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this settings document."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["lb", "kg"],
+          "description": "Preferred display weight unit."
+        },
+        "defaultRestSec": {
+          "type": "integer",
+          "description": "Default rest countdown timer duration in seconds (15 to 600)."
+        },
+        "formula": {
+          "type": "string",
+          "enum": ["epley", "brzycki", "lombardi"],
+          "description": "Estimated 1-rep max calculation formula."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Whether the rest timer plays a completion chime."
+        },
+        "sampleSeeded": {
+          "type": "boolean",
+          "description": "Whether sample starter data has been loaded for this user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["ownerId", "unit", "defaultRestSec", "formula", "soundEnabled", "sampleSeeded", "createdAt", "updatedAt"]
+    },
+    "Routine": {
+      "title": "Routine",
+      "description": "A reusable workout template consisting of ordered exercises and target sets/reps.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "exercises": {
+          "type": "array",
+          "description": "Bounded list (max 20) of RoutineExercise objects."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "notes", "exercises", "createdAt", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "A completed weightlifting session with logged sets, canonical kg weights, volume, and PR count.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "routineId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional routine ID reference (empty string when blank session)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "startedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "totalVolumeKg": {
+          "type": "number"
+        },
+        "totalSets": {
+          "type": "integer"
+        },
+        "prCount": {
+          "type": "integer"
+        },
+        "exercises": {
+          "type": "array",
+          "description": "Bounded list (max 25) of LoggedExercise objects."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "routineId",
+        "name",
+        "notes",
+        "startedAt",
+        "completedAt",
+        "durationSec",
+        "totalVolumeKg",
+        "totalSets",
+        "prCount",
+        "exercises",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserSettings" },
+      "description": "Private user preferences and unit/formula settings strictly scoped to userId."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "Routine" },
+      "description": "User's saved workout routines scoped to parent userId."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "WorkoutSession" },
+      "description": "User's completed workout history scoped to parent userId."
+    }
+  }
+}

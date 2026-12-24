@@ -1,0 +1,6 @@
+{
+  "name": "Iron Ledger",
+  "description": "A clean workout and weightlifting log for building routines, logging sets and reps with a built-in rest countdown timer, and tracking personal-record progression and estimated 1-rep maxes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
